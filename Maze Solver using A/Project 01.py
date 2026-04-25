@@ -1,7 +1,10 @@
-# Maze Solver using A*
-
+import tkinter as tk
+from tkinter import messagebox
 import heapq
 
+CELL_SIZE = 30
+
+# ---------- A* Logic ----------
 def heuristic(a, b):
     return abs(a[0]-b[0]) + abs(a[1]-b[1])
 
@@ -38,27 +41,98 @@ def astar(maze, start, goal):
     return None
 
 
-# --- User Input ---
-print("=== Maze Solver (A*) ===")
+# ---------- GUI ----------
+class MazeGUI:
+    def __init__(self, root, rows=10, cols=10):
+        self.root = root
+        self.rows = rows
+        self.cols = cols
 
-rows = int(input("Enter number of rows: "))
-cols = int(input("Enter number of columns: "))
+        self.start = None
+        self.goal = None
 
-maze = []
-print("Enter maze row by row (0 = path, 1 = wall):")
-for i in range(rows):
-    row = list(map(int, input(f"Row {i+1}: ").split()))
-    maze.append(row)
+        self.grid = [[0]*cols for _ in range(rows)]
 
-start = tuple(map(int, input("Enter start position (row col): ").split()))
-goal = tuple(map(int, input("Enter goal position (row col): ").split()))
+        self.canvas = tk.Canvas(root, width=cols*CELL_SIZE, height=rows*CELL_SIZE)
+        self.canvas.pack()
 
-path = astar(maze, start, goal)
+        self.canvas.bind("<Button-1>", self.on_click)
 
-if path:
-    print("\n✅ Shortest Path Found:")
-    for step in path:
-        print(step, end=" -> ")
-    print("END")
-else:
-    print("\n❌ No path found")
+        btn_frame = tk.Frame(root)
+        btn_frame.pack()
+
+        tk.Button(btn_frame, text="Set Start", command=lambda: self.set_mode("start")).pack(side="left")
+        tk.Button(btn_frame, text="Set Goal", command=lambda: self.set_mode("goal")).pack(side="left")
+        tk.Button(btn_frame, text="Solve", command=self.solve).pack(side="left")
+        tk.Button(btn_frame, text="Clear", command=self.clear).pack(side="left")
+
+        self.mode = "wall"
+        self.draw_grid()
+
+    def set_mode(self, mode):
+        self.mode = mode
+
+    def on_click(self, event):
+        row = event.y // CELL_SIZE
+        col = event.x // CELL_SIZE
+
+        if self.mode == "start":
+            self.start = (row, col)
+        elif self.mode == "goal":
+            self.goal = (row, col)
+        else:
+            self.grid[row][col] = 1 - self.grid[row][col]
+
+        self.draw_grid()
+
+    def draw_grid(self):
+        self.canvas.delete("all")
+        for r in range(self.rows):
+            for c in range(self.cols):
+                color = "white"
+                if self.grid[r][c] == 1:
+                    color = "black"
+                if self.start == (r, c):
+                    color = "green"
+                if self.goal == (r, c):
+                    color = "red"
+
+                self.canvas.create_rectangle(
+                    c*CELL_SIZE, r*CELL_SIZE,
+                    (c+1)*CELL_SIZE, (r+1)*CELL_SIZE,
+                    fill=color, outline="gray"
+                )
+
+    def solve(self):
+        if not self.start or not self.goal:
+            messagebox.showerror("Error", "Set start and goal first!")
+            return
+
+        path = astar(self.grid, self.start, self.goal)
+
+        if not path:
+            messagebox.showinfo("Result", "No path found")
+            return
+
+        for (r, c) in path:
+            if (r, c) != self.start and (r, c) != self.goal:
+                self.canvas.create_rectangle(
+                    c*CELL_SIZE, r*CELL_SIZE,
+                    (c+1)*CELL_SIZE, (r+1)*CELL_SIZE,
+                    fill="blue"
+                )
+
+    def clear(self):
+        self.grid = [[0]*self.cols for _ in range(self.rows)]
+        self.start = None
+        self.goal = None
+        self.draw_grid()
+
+
+# ---------- Run ----------
+root = tk.Tk()
+root.title("A* Maze Solver GUI")
+
+app = MazeGUI(root)
+
+root.mainloop()
